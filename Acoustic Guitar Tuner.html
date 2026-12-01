@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Acoustic Guitar Tuner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6efe4;--card:#fffaf1;--ink:#2b1d12;--mute:#8a7560;--line:#e2d3bd;--accent:#b5651d;--ok:#2e8b57;--bad:#c0392b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a120b;--card:#261a10;--ink:#f3e6d3;--mute:#a38d74;--line:#3b2a1b;--accent:#e08a3c;--ok:#4cc38a;--bad:#ef6a5a}}
+:root[data-theme="dark"]{--bg:#1a120b;--card:#261a10;--ink:#f3e6d3;--mute:#a38d74;--line:#3b2a1b;--accent:#e08a3c;--ok:#4cc38a;--bad:#ef6a5a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;min-height:100vh}
+main{max-width:480px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px;font-family:system-ui,sans-serif}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 13px system-ui,sans-serif;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lbl{font:600 12px system-ui,sans-serif;text-transform:uppercase;letter-spacing:1px;color:var(--mute);margin-bottom:10px}
+.note{text-align:center;font-size:84px;line-height:1;font-weight:700;min-height:84px;transition:color .15s}
+.note small{font-size:30px;vertical-align:super}
+.info{text-align:center;font:14px system-ui,sans-serif;color:var(--mute);margin:6px 0 18px;min-height:20px}
+.gauge{position:relative;height:56px;border-radius:12px;background:linear-gradient(90deg,transparent calc(50% - 5%),color-mix(in srgb,var(--ok) 25%,transparent) calc(50% - 5%),color-mix(in srgb,var(--ok) 25%,transparent) calc(50% + 5%),transparent calc(50% + 5%)),repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 10%);border:1px solid var(--line);overflow:hidden}
+.needle{position:absolute;top:4px;bottom:4px;width:4px;left:50%;margin-left:-2px;border-radius:2px;background:var(--accent);transition:left .12s linear,background .15s}
+.scale{display:flex;justify-content:space-between;font:12px system-ui,sans-serif;color:var(--mute);margin-top:6px}
+.strings{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.str{aspect-ratio:1;border-radius:50%;border:2px solid var(--line);background:transparent;color:var(--ink);font:700 18px Georgia,serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.str span{font:11px system-ui,sans-serif;color:var(--mute)}
+.str.hit{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.str.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.go{width:100%;padding:16px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer}
+.hint{font:13px system-ui,sans-serif;color:var(--mute);text-align:center;margin-top:10px;min-height:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>Acoustic Guitar Tuner</h1>
+<p class="sub">Pick a tuning, press Start, and pluck a string.</p>
+
+<div class="card">
+<div class="lbl">Tuning</div>
+<div class="chips" id="tunings"></div>
+</div>
+
+<div class="card">
+<div class="note" id="note">–</div>
+<div class="info" id="info">Waiting for sound…</div>
+<div class="gauge"><div class="needle" id="needle"></div></div>
+<div class="scale"><span>−50¢ flat</span><span>0</span><span>sharp +50¢</span></div>
+</div>
+
+<div class="card">
+<div class="lbl">Strings (tap to hear the pitch)</div>
+<div class="strings" id="strings"></div>
+</div>
+
+<button class="go" id="go">Start tuner</button>
+<div class="hint" id="hint"></div>
+</main>
+
+<script>
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const midi=n=>{const m=n.match(/^([A-G]#?)(\d)$/);return NAMES.indexOf(m[1])+12*(+m[2]+1)};
+const freq=m=>440*Math.pow(2,(m-69)/12);
+const TUNINGS={
+'Standard':'E2 A2 D3 G3 B3 E4',
+'Half Step Down':'D#2 G#2 C#3 F#3 A#3 D#4',
+'Full Step Down':'D2 G2 C3 F3 A3 D4',
+'Drop D':'D2 A2 D3 G3 B3 E4',
+'Double Drop D':'D2 A2 D3 G3 B3 D4',
+'Drop C':'C2 G2 C3 F3 A3 D4',
+'DADGAD':'D2 A2 D3 G3 A3 D4',
+'Open G':'D2 G2 D3 G3 B3 D4',
+'Open D':'D2 A2 D3 F#3 A3 D4',
+'Open Dm':'D2 A2 D3 F3 A3 D4',
+'Open E':'E2 B2 E3 G#3 B3 E4',
+'Open A':'E2 A2 E3 A3 C#4 E4',
+'Open C':'C2 G2 C3 G3 C4 E4',
+'Nashville':'E3 A3 D4 G4 B3 E4'
+};
+let cur='Standard',strs=[],ctx,analyser,buf,running=false,smooth=0,lastHit=0;
+const $=id=>document.getElementById(id);
+
+function renderTunings(){
+  $('tunings').innerHTML='';
+  Object.keys(TUNINGS).forEach(k=>{
+    const b=document.createElement('button');b.className='chip'+(k===cur?' on':'');b.textContent=k;
+    b.onclick=()=>{cur=k;renderTunings();renderStrings()};$('tunings').appendChild(b);
+  });
+}
+function renderStrings(){
+  strs=TUNINGS[cur].split(' ').map(n=>({n,m:midi(n),f:freq(midi(n))}));
+  $('strings').innerHTML='';
+  strs.forEach((s,i)=>{
+    const b=document.createElement('button');b.className='str';b.id='s'+i;
+    b.innerHTML=s.n.replace(/\d/,'')+'<span>'+(6-i)+'</span>';
+    b.onclick=()=>playTone(s.f,i);$('strings').appendChild(b);
+  });
+}
+function ensureCtx(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}
+function playTone(f,i){
+  try{
+    ensureCtx();
+    const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+    o.type='triangle';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+2.5);
+    o.connect(g);o2.connect(g);g.connect(ctx.destination);o.start(t);o2.start(t);o.stop(t+2.6);o2.stop(t+2.6);
+    const el=$('s'+i);el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),600);
+  }catch(e){$('hint').textContent='Audio is not available in this browser.'}
+}
+
+// YIN pitch detection
+function detect(b,sr){
+  const W=2048,tMin=Math.floor(sr/500),tMax=Math.min(Math.floor(sr/65),b.length-W-1);
+  let rms=0;for(let i=0;i<W;i++)rms+=b[i]*b[i];rms=Math.sqrt(rms/W);
+  if(rms<0.01)return null;
+  const d=new Float32Array(tMax+1);
+  for(let t=1;t<=tMax;t++){let s=0;for(let i=0;i<W;i++){const x=b[i]-b[i+t];s+=x*x}d[t]=s}
+  let run=0;d[0]=1;
+  for(let t=1;t<=tMax;t++){run+=d[t];d[t]=d[t]*t/run}
+  let tau=-1;
+  for(let t=tMin;t<tMax;t++){
+    if(d[t]<0.15){while(t+1<tMax&&d[t+1]<d[t])t++;tau=t;break}
+  }
+  if(tau<0)return null;
+  const a=d[tau-1],bb=d[tau],c=d[tau+1],den=a-2*bb+c;
+  const adj=den?tau+(a-c)/(2*den):tau;
+  return sr/adj;
+}
+
+function loop(){
+  if(!running)return;
+  analyser.getFloatTimeDomainData(buf);
+  const f=detect(buf,ctx.sampleRate);
+  if(f){
+    let bi=0,bc=1e9;
+    strs.forEach((s,i)=>{const c=1200*Math.log2(f/s.f);if(Math.abs(c)<Math.abs(bc)){bc=c;bi=i}});
+    smooth=Math.abs(bc-smooth)>40?bc:smooth*.6+bc*.4;
+    const cents=Math.max(-50,Math.min(50,smooth)),ok=Math.abs(smooth)<5;
+    const nm=strs[bi].n.match(/^([A-G])(#?)(\d)$/);
+    $('note').innerHTML=nm[1]+(nm[2]?'<small>#</small>':'');
+    $('note').style.color=ok?'var(--ok)':'var(--ink)';
+    $('needle').style.left=(50+cents)+'%';
+    $('needle').style.background=ok?'var(--ok)':'var(--accent)';
+    $('info').textContent=ok?'In tune ✓':(smooth<0?'Too low, tighten the string':'Too high, loosen the string');
+    $('info').textContent+='  ·  '+f.toFixed(1)+' Hz  ·  '+Math.round(smooth)+'¢';
+    strs.forEach((_,i)=>$('s'+i).classList.toggle('ok',i===bi&&ok));
+    lastHit=performance.now();
+  }else if(performance.now()-lastHit>1500){
+    $('note').textContent='–';$('info').textContent='Listening…';$('needle').style.left='50%';
+    strs.forEach((_,i)=>$('s'+i).classList.remove('ok'));
+  }
+  setTimeout(()=>requestAnimationFrame(loop),30);
+}
+
+$('go').onclick=async()=>{
+  if(running){running=false;$('go').textContent='Start tuner';$('info').textContent='Stopped';return}
+  try{
+    ensureCtx();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=ctx.createMediaStreamSource(stream);
+    analyser=ctx.createAnalyser();analyser.fftSize=4096;buf=new Float32Array(analyser.fftSize);
+    src.connect(analyser);running=true;$('go').textContent='Stop';$('hint').textContent='';$('info').textContent='Listening…';loop();
+  }catch(e){
+    $('hint').textContent='Microphone is blocked here. Allow mic access for this page, or open it in your browser. You can still tap the strings to tune by ear.';
+  }
+};
+renderTunings();renderStrings();
+</script>
+</body>
+</html>
