@@ -1,4 +1,4 @@
-const C='tuner-v3',F=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
+const C='tuner-v4',F=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 // network first, so new uploads show up; cache when offline
